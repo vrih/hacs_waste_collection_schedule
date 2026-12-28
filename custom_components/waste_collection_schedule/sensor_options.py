@@ -63,6 +63,14 @@ def choices(values, *, multiple=False, custom_value=False):
     )
 
 
+def entry_label(entry):
+    """Name an entry so that two of the same provider can be told apart."""
+    calendar_title = entry.options.get("calendar_title")
+    if not calendar_title or calendar_title == entry.title:
+        return entry.title
+    return f"{entry.title} ({calendar_title})"
+
+
 def _merge_fields(before, draft, current):
     """Keep newer fields unless this form changed or cleared them."""
     result = dict(current)
@@ -313,9 +321,9 @@ class SensorOptionsFlow(OptionsFlow):
             if manager is None:
                 continue
             for key, label in manager.type_labels.items():
-                labels.setdefault(key, f"{label} ({key}) – {entry.title}")
+                labels.setdefault(key, f"{label} ({key}) – {entry_label(entry)}")
             for label in coordinator.shell.raw_labels:
-                labels.setdefault(label, f"{label} – {entry.title}")
+                labels.setdefault(label, f"{label} – {entry_label(entry)}")
         for record in self._entry.options.get("sensors", []):
             for label in (*record["types"], *record["exclude_types"]):
                 labels.setdefault(label, label)
@@ -451,7 +459,7 @@ class SensorOptionsFlow(OptionsFlow):
                 ["save", "delete"] if custom else ["save", "reset", "duplicate"]
             ),
         }
-        if others := {e.entry_id: e.title for e in self.other_entries}:
+        if others := {e.entry_id: entry_label(e) for e in self.other_entries}:
             schema[
                 vol.Optional(
                     "sources",

@@ -183,6 +183,9 @@ async def test_options_offer_and_save_the_other_sources(ha, two_entries):
     paper, glass = entries["paper"], entries["glass"]
     stale = {**record, "sources": [glass.entry_id, "removed_entry"]}
     ha.config_entries.async_update_entry(paper, options={"sensors": [stale]})
+    ha.config_entries.async_update_entry(
+        glass, options={"sensors": [], "calendar_title": "Second home"}
+    )
     await load(ha, glass, paper)
 
     async def edit():
@@ -201,6 +204,9 @@ async def test_options_offer_and_save_the_other_sources(ha, two_entries):
     }
     assert offered["sources"] == [glass.entry_id]
     assert "glass" in offered["types"]
+    # two entries of one provider share a title, so the calendar title is shown
+    sources = next(v for k, v in schema.schema.items() if str(k) == "sources")
+    assert sources.config["options"][0]["label"] == "glass town (Second home)"
 
     submitted = schema({"name": record["name"]})
     assert submitted["sources"] == [glass.entry_id]
