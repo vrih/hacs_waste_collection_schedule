@@ -1,6 +1,8 @@
 import importlib
 import logging
 
+from waste_collection_schedule.exceptions import SourceArgumentException
+
 URL = None
 TITLE = "Multiple Sources"
 DESCRIPTION = "Source wrapper for multiple waste collection schedules."
@@ -77,25 +79,37 @@ TEST_CASES = {
 LOGGER = logging.getLogger(__name__)
 
 PARAM_TRANSLATIONS = {
+    "en": {
+        "sources": "Sources",
+    },
     "de": {
         "sources": "Quellen",
     },
 }
 
+PARAM_DESCRIPTIONS = {
+    "en": {
+        "sources": "The arguments of each source, listed under the name of the source and written as in configuration.yaml. The documentation has examples.",
+    },
+    "de": {
+        "sources": "Die Argumente jeder Quelle, jeweils unter dem Namen der Quelle und in der Schreibweise der configuration.yaml. Beispiele stehen in der Dokumentation.",
+    },
+}
+
 
 def get_source(source: str, args: dict | list[dict]) -> list:
-    if isinstance(args, list):
+    try:
+        module = importlib.import_module(f"waste_collection_schedule.source.{source}")
+    except ModuleNotFoundError as e:
+        if e.name != f"waste_collection_schedule.source.{source}":
+            raise
+        raise SourceArgumentException("sources", f"Unknown source: {source}") from e
+    try:
         return [
-            importlib.import_module(
-                f"waste_collection_schedule.source.{source}"
-            ).Source(**arg)
-            for arg in args
+            module.Source(**arg) for arg in (args if isinstance(args, list) else [args])
         ]
-    return [
-        importlib.import_module(f"waste_collection_schedule.source.{source}").Source(
-            **args
-        )
-    ]
+    except Exception as e:
+        raise SourceArgumentException("sources", f"{source}: {e}") from e
 
 
 def check_source_type(data):
@@ -118,15 +132,32 @@ def check_source_type(data):
 
 class Source:
     def __init__(self, **sources: dict[str, dict] | dict[str, list[dict]]):
-        # test for correct source format
+        # The UI has one form field for all sources. No source is called "sources".
+        if set(sources) == {"sources"}:
+            sources = sources["sources"]  # type: ignore[assignment]
 
-        if not check_source_type(sources):
-            raise ValueError(
-                f"Invalid source format provided should be a list of dictionaries or a list of list of dictionaries but is {type(sources)}, please take a look at the examples"
+        # test for correct source format
+        if not sources or not check_source_type(sources):
+            raise SourceArgumentException(
+                "sources",
+                f"Invalid source format provided should be a list of dictionaries or a list of list of dictionaries but is {type(sources)}, please take a look at the examples",
             )
         self._sources: list = []
+        self._names: list[str] = []
         for source, args in sources.items():
-            self._sources += get_source(source, args)
+            instances = get_source(source, args)
+            self._sources += instances
+            self._names += [source] * len(instances)
+
+    def fetch_for_config_flow(self):
+        """Report a source that fails while the user can still correct it."""
+        dates = []
+        for name, source in zip(self._names, self._sources, strict=True):
+            try:
+                dates.extend(getattr(source, "fetch_for_config_flow", source.fetch)())
+            except Exception as e:
+                raise SourceArgumentException("sources", f"{name}: {e}") from e
+        return dates
 
     def fetch(self):
         dates = []

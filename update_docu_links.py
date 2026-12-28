@@ -28,12 +28,12 @@ SECRET_REGEX = re.compile(r"!secret\s(\w+)")
 GENERICS = {
     "/doc/source/ics.md",
     "/doc/source/static.md",
+    "/doc/source/multiple.md",
 }
 
 
 BLACK_LIST = {
     *GENERICS,
-    "/doc/source/multiple.md",
     "/doc/source/example.md",
 }
 

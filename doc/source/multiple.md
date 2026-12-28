@@ -6,6 +6,24 @@ This wrapper is meant for configurations where you want to include multiple sour
 
 This is just a wrapper class for other sources for further information see the documentation of the sources you want to include.
 
+## Configuration via the UI
+
+Add the integration, select **Generic** as the country and **Multiple Sources** as the source. Enter the sources in the **Sources** field, written like `args` in the examples below but without the `args:` line itself:
+
+```yaml
+lund_se:
+  street_address: "Lokföraregatan 7, LUND (19120)"
+static:
+  - type: "Dates only"
+    dates:
+      - "2024-01-01"
+      - "2024-01-24"
+```
+
+All sources have to return collections during the setup. The form names the source that fails.
+
+If you only want a sensor that combines sources, you do not need this wrapper: see [Sensors that combine several sources](/doc/installation.md#sensors-that-combine-several-sources).
+
 ## Configuration via configuration.yaml
 
 ```yaml
